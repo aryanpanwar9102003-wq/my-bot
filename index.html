@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Website Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CRITICAL FIX 3: Mobile View 100dvh */
+        body {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 text-sm font-sans">
+
+    <div class="flex flex-row flex-1 overflow-hidden">
+        
+        <aside class="w-64 bg-gray-950 flex flex-col border-r border-gray-800 flex-shrink-0 z-10 transition-transform max-md:hidden">
+            <div class="p-4 border-b border-gray-800">
+                <button onclick="app.createNewProject()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded transition-colors flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    New Project
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-2" id="project-list">
+                </div>
+
+            <div class="p-4 border-t border-gray-800">
+                <button onclick="app.toggleSettings(true)" class="w-full text-gray-400 hover:text-white flex items-center gap-2 py-2 px-2 rounded hover:bg-gray-800 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    Settings
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col min-w-0 bg-gray-900 relative">
+            
+            <header class="flex-shrink-0 h-14 bg-gray-900 border-b border-gray-800 flex items-center justify-between px-4 z-10">
+                <div class="flex items-center gap-2">
+                    <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                    <span class="ml-2 text-gray-400 font-mono text-xs hidden sm:block" id="project-title">Project Name</span>
+                </div>
+
+                <div class="flex bg-gray-800 rounded-lg p-1">
+                    <button onclick="app.setView('preview')" id="btn-preview" class="px-4 py-1.5 rounded-md text-sm font-medium bg-gray-700 text-white shadow-sm transition-all">Preview</button>
+                    <button onclick="app.setView('code')" id="btn-code" class="px-4 py-1.5 rounded-md text-sm font-medium text-gray-400 hover:text-white transition-all">Code</button>
+                </div>
+
+                <button onclick="app.downloadHTML()" class="flex items-center gap-2 text-gray-400 hover:text-white bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <span class="hidden sm:block">Download</span>
+                </button>
+            </header>
+
+            <div class="flex-1 flex flex-row overflow-hidden relative">
+                
+                <div class="w-80 flex flex-col border-r border-gray-800 bg-gray-900/95 flex-shrink-0" id="chat-pane">
+                    <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chat-history">
+                        </div>
+                </div>
+
+                <div class="flex-1 flex flex-col relative bg-white">
+                    <iframe id="preview-frame" class="w-full h-full border-none absolute inset-0 bg-white" sandbox="allow-scripts allow-same-origin"></iframe>
+                    <pre id="code-frame" class="w-full h-full absolute inset-0 bg-gray-950 text-green-400 p-4 font-mono text-sm overflow-auto hidden m-0"></pre>
+                </div>
+            </div>
+
+            <footer class="flex-shrink-0 border-t border-gray-800 bg-gray-950 p-4">
+                <form id="chat-form" class="max-w-4xl mx-auto flex gap-3 relative" onsubmit="app.handleSubmit(event)">
+                    <textarea 
+                        id="user-input" 
+                        rows="2" 
+                        class="flex-1 bg-gray-900 text-white border border-gray-700 rounded-lg p-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 resize-none font-sans"
+                        placeholder="Describe your website (e.g. 'Create a modern landing page for a coffee shop')..."
+                        onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); app.handleSubmit(event); }"
+                    ></textarea>
+                    <button type="submit" id="send-btn" class="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 font-semibold transition-colors flex items-center justify-center flex-shrink-0 h-auto">
+                        <span id="send-text">Send</span>
+                        <div id="send-loader" class="loader hidden"></div>
+                    </button>
+                </form>
+            </footer>
+        </main>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+        <div class="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-md p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-white">Settings</h2>
+                <button onclick="app.toggleSettings(false)" class="text-gray-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">API URL</label>
+                    <input type="text" id="setting-url" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white focus:border-blue-500 focus:outline-none" value="https://openrouter.ai/api/v1/chat/completions">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">API Key</label>
+                    <input type="password" id="setting-key" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white focus:border-blue-500 focus:outline-none" placeholder="sk-or-v1-...">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-400 mb-1">Model ID</label>
+                    <input type="text" id="setting-model" class="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white focus:border-blue-500 focus:outline-none" value="deepseek/deepseek-r1:free">
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button onclick="app.toggleSettings(false)" class="px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-800 transition-colors">Cancel</button>
+                <button onclick="app.saveSettings()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors font-medium">Save Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SYSTEM_PROMPT = `You are an expert web developer. Output ONLY raw HTML code containing inline CSS (Tailwind allowed via CDN) and JS if needed. Do not wrap code in markdown block quotes (e.g. no \`\`\`html). No explanations. Only valid HTML. Return a completely functional document starting with <!DOCTYPE html>.`;
+
+        const app = {
+            settings: {
+                apiUrl: 'https://openrouter.ai/api/v1/chat/completions',
+                apiKey: '',
+                modelId: 'deepseek/deepseek-r1:free'
+            },
+            projects: [],
+            currentProjectId: null,
+            viewMode: 'preview', // 'preview' or 'code'
+
+            init() {
+                this.loadData();
+                if (this.projects.length === 0) {
+                    this.createNewProject();
+                } else {
+                    if (!this.currentProjectId || !this.projects.find(p => p.id === this.currentProjectId)) {
+                        this.currentProjectId = this.projects[0].id;
+                    }
+                    this.render();
+                }
+
+                // If no API key, prompt user softly
+                if (!this.settings.apiKey) {
+                    setTimeout(() => this.toggleSettings(true), 500);
+                }
+            },
+
+            loadData() {
+                const sSettings = localStorage.getItem('aiBuilder_settings');
+                const sProjects = localStorage.getItem('aiBuilder_projects');
+                const sCurrent = localStorage.getItem('aiBuilder_currentId');
+
+                if (sSettings) this.settings = { ...this.settings, ...JSON.parse(sSettings) };
+                if (sProjects) this.projects = JSON.parse(sProjects);
+                if (sCurrent) this.currentProjectId = sCurrent;
+
+                // CRITICAL FIX 1 Enforcement: Ensure URL is strictly OpenRouter
+                if(this.settings.apiUrl !== 'https://openrouter.ai/api/v1/chat/completions') {
+                    this.settings.apiUrl = 'https://openrouter.ai/api/v1/chat/completions';
+                    this.saveData();
+                }
+            },
+
+            saveData() {
+                localStorage.setItem('aiBuilder_settings', JSON.stringify(this.settings));
+                localStorage.setItem('aiBuilder_projects', JSON.stringify(this.projects));
+                localStorage.setItem('aiBuilder_currentId', this.currentProjectId);
+            },
+
+            createNewProject() {
+                const newId = 'proj_' + Date.now();
+                this.projects.unshift({
+                    id: newId,
+                    name: 'New Website ' + (this.projects.length + 1),
+                    messages: [],
+                    html: '<!DOCTYPE html>\n<html>\n<head>\n<title>Empty Setup</title>\n<script src="https://cdn.tailwindcss.com"><\/script>\n</head>\n<body class="bg-white flex items-center justify-center h-screen">\n<h1 class="text-3xl text-gray-400">Describe your site to begin</h1>\n</body>\n</html>'
+                });
+                this.currentProjectId = newId;
+                this.saveData();
+                this.render();
+            },
+
+            selectProject(id) {
+                this.currentProjectId = id;
+                this.saveData();
+                this.render();
+            },
+
+            deleteProject(e, id) {
+                e.stopPropagation();
+                this.projects = this.projects.filter(p => p.id !== id);
+                if (this.projects.length === 0) {
+                    this.createNewProject();
+                } else if (this.currentProjectId === id) {
+                    this.currentProjectId = this.projects[0].id;
+                }
+                this.saveData();
+                this.render();
+            },
+
+            getCurrentProject() {
+                return this.projects.find(p => p.id === this.currentProjectId);
+            },
+
+            // --- UI Rendering ---
+
+            render() {
+                this.renderSidebar();
+                this.renderChatHistory();
+                this.renderWorkspace();
+                
+                const proj = this.getCurrentProject();
+                document.getElementById('project-title').innerText = proj ? proj.name : 'Project Name';
+            },
+
+            renderSidebar() {
+                const list = document.getElementById('project-list');
+                list.innerHTML = this.projects.map(p => `
+                    <div onclick="app.selectProject('${p.id}')" class="group flex items-center justify-between p-3 mb-1 rounded-lg cursor-pointer transition-colors ${p.id === this.currentProjectId ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white'}">
+                        <span class="truncate pr-2 text-sm">${p.name}</span>
+                        <button onclick="app.deleteProject(event, '${p.id}')" class="hidden group-hover:block text-gray-500 hover:text-red-400">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                `).join('');
+            },
+
+            renderChatHistory() {
+                const proj = this.getCurrentProject();
+                const chatHistory = document.getElementById('chat-history');
+                
+                if (!proj || proj.messages.length === 0) {
+                    chatHistory.innerHTML = `<div class="text-gray-500 text-sm italic text-center mt-4">No history yet. Send a prompt below!</div>`;
+                    return;
+                }
+
+                chatHistory.innerHTML = proj.messages.filter(m => m.role !== 'system').map(m => `
+                    <div class="mb-4 ${m.role === 'user' ? 'text-right' : 'text-left'}">
+                        <div class="inline-block p-3 rounded-lg max-w-[90%] text-sm text-left ${m.role === 'user' ? 'bg-blue-600 text-white rounded-br-none' : 'bg-gray-800 text-gray-200 border border-gray-700 rounded-bl-none'}">
+                            ${m.content.replace(/</g, "&lt;").replace(/>/g, "&gt;")}
+                        </div>
+                    </div>
+                `).join('');
+                
+                chatHistory.scrollTop = chatHistory.scrollHeight;
+            },
+
+            renderWorkspace() {
+                const proj = this.getCurrentProject();
+                if (!proj) return;
+
+                const previewFrame = document.getElementById('preview-frame');
+                const codeFrame = document.getElementById('code-frame');
+                const btnPreview = document.getElementById('btn-preview');
+                const btnCode = document.getElementById('btn-code');
+
+                if (this.viewMode === 'preview') {
+                    previewFrame.classList.remove('hidden');
+                    codeFrame.classList.add('hidden');
+                    btnPreview.className = "px-4 py-1.5 rounded-md text-sm font-medium bg-gray-700 text-white shadow-sm transition-all";
+                    btnCode.className = "px-4 py-1.5 rounded-md text-sm font-medium text-gray-400 hover:text-white transition-all";
+                    
+                    // Update iframe safely
+                    const blob = new Blob([proj.html], { type: 'text/html' });
+                    previewFrame.src = URL.createObjectURL(blob);
+                } else {
+                    previewFrame.classList.add('hidden');
+                    codeFrame.classList.remove('hidden');
+                    btnCode.className = "px-4 py-1.5 rounded-md text-sm font-medium bg-gray-700 text-white shadow-sm transition-all";
+                    btnPreview.className = "px-4 py-1.5 rounded-md text-sm font-medium text-gray-400 hover:text-white transition-all";
+                    
+                    codeFrame.textContent = proj.html;
+                }
+            },
+
+            setView(mode) {
+                this.viewMode = mode;
+                this.renderWorkspace();
+            },
+
+            // --- API & Logic ---
+
+            async handleSubmit(e) {
+                if (e) e.preventDefault();
+                const inputEl = document.getElementById('user-input');
+                const text = inputEl.value.trim();
+                
+                if (!text) return;
+                if (!this.settings.apiKey) {
+                    alert("Please configure your API Key in Settings first.");
+                    this.toggleSettings(true);
+                    return;
+                }
+
+                const proj = this.getCurrentProject();
+                
+                // Add system prompt if empty
+                if (proj.messages.length === 0) {
+                    proj.messages.push({ role: 'system', content: SYSTEM_PROMPT });
+                    // Give it a name based on first prompt
+                    proj.name = text.split(' ').slice(0, 4).join(' ') + '...';
+                }
+
+                // Add user message
+                proj.messages.push({ role: 'user', content: text });
+                inputEl.value = '';
+                this.saveData();
+                this.renderChatHistory();
+
+                // UI Loading state
+                const btn = document.getElementById('send-btn');
+                const btnText = document.getElementById('send-text');
+                const loader = document.getElementById('send-loader');
+                
+                inputEl.disabled = true;
+                btn.disabled = true;
+                btnText.classList.add('hidden');
+                loader.classList.remove('hidden');
+
+                try {
+                    // Call OpenRouter
+                    const response = await fetch(this.settings.apiUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${this.settings.apiKey}`,
+                            'HTTP-Referer': window.location.href, // OpenRouter requirement
+                            'X-Title': 'AI Website Builder' // OpenRouter requirement
+                        },
+                        body: JSON.stringify({
+                            model: this.settings.modelId,
+                            messages: proj.messages,
+                            temperature: 0.2
+                        })
+                    });
+
+                    // CRITICAL FIX 2: Anti-Crash JSON Logic
+                    const rawText = await response.text();
+                    
+                    if (!response.ok) {
+                        alert("API Error: " + rawText);
+                        // Cleanup on failure
+                        proj.messages.pop(); 
+                        this.saveData();
+                        this.renderChatHistory();
+                        throw new Error("API Request Failed");
+                    }
+
+                    const data = JSON.parse(rawText);
+                    let aiHTML = data.choices[0].message.content;
+
+                    // Clean out markdown backticks if model ignored instructions
+                    aiHTML = aiHTML.replace(/^```html/im, '').replace(/^```/gm, '').trim();
+
+                    // Save assistant message and update project HTML
+                    proj.messages.push({ role: 'assistant', content: aiHTML });
+                    proj.html = aiHTML;
+                    
+                    this.saveData();
+                    this.render();
+
+                } catch (error) {
+                    console.error(error);
+                } finally {
+                    inputEl.disabled = false;
+                    btn.disabled = false;
+                    btnText.classList.remove('hidden');
+                    loader.classList.add('hidden');
+                    inputEl.focus();
+                }
+            },
+
+            // --- Modals & Helpers ---
+
+            toggleSettings(show) {
+                const modal = document.getElementById('settings-modal');
+                if (show) {
+                    document.getElementById('setting-url').value = this.settings.apiUrl;
+                    document.getElementById('setting-key').value = this.settings.apiKey;
+                    document.getElementById('setting-model').value = this.settings.modelId;
+                    modal.classList.remove('hidden');
+                } else {
+                    modal.classList.add('hidden');
+                }
+            },
+
+            saveSettings() {
+                // Force OpenRouter URL per strict instructions regardless of user input
+                const userUrl = document.getElementById('setting-url').value.trim();
+                const strictUrl = 'https://openrouter.ai/api/v1/chat/completions';
+                
+                this.settings = {
+                    apiUrl: userUrl === strictUrl ? strictUrl : strictUrl, 
+                    apiKey: document.getElementById('setting-key').value.trim(),
+                    modelId: document.getElementById('setting-model').value.trim() || 'deepseek/deepseek-r1:free'
+                };
+                
+                this.saveData();
+                this.toggleSettings(false);
+            },
+
+            downloadHTML() {
+                const proj = this.getCurrentProject();
+                if(!proj) return;
+                
+                const blob = new Blob([proj.html], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'index.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+        };
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>
